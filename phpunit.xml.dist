@@ -1,23 +1,46 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" bootstrap="./Tests/bootstrap.php" backupGlobals="false" backupStaticAttributes="false" convertErrorsToExceptions="true" convertNoticesToExceptions="true" convertWarningsToExceptions="true" processIsolation="false" stopOnFailure="true" colors="true" xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.3/phpunit.xsd">
+<phpunit
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    bootstrap="vendor/autoload.php"
+    colors="true"
+    convertErrorsToExceptions="true"
+    convertNoticesToExceptions="true"
+    convertWarningsToExceptions="true"
+    stopOnFailure="false"
+    executionOrder="random"
+    cacheResultFile=".phpunit.cache/test-results"
+    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.0/phpunit.xsd"
+>
+    <php>
+        <ini name="error_reporting" value="-1" />
+        <ini name="intl.default_locale" value="en" />
+        <env name="SYMFONY_DEPRECATIONS_HELPER" value="max[self]=0" />
+    </php>
+
     <coverage cacheDirectory=".phpunit.cache/code-coverage" processUncoveredFiles="true">
         <include>
             <directory suffix=".php">./</directory>
         </include>
         <exclude>
             <directory>./Controller</directory>
+            <directory>./DependencyInjection/Configuration.php</directory>
             <directory>./Exception</directory>
             <directory>./Resources</directory>
             <directory>./Tests</directory>
             <directory>./vendor</directory>
         </exclude>
         <report>
-            <clover outputFile="build/logs/clover.xml" />
+            <clover outputFile="build/logs/clover.xml"/>
         </report>
     </coverage>
-  <testsuites>
-    <testsuite name="XiideaEasyAuditBundle test suite">
-      <directory suffix="Test.php">./Tests</directory>
-    </testsuite>
-  </testsuites>
+
+    <testsuites>
+        <testsuite name="XiideaEasyAuditBundle test suite">
+            <directory suffix="Test.php">./Tests</directory>
+        </testsuite>
+    </testsuites>
+
+    <listeners>
+        <listener class="Symfony\Bridge\PhpUnit\SymfonyTestsListener"/>
+    </listeners>
 </phpunit>

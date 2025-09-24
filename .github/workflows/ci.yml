@@ -1,27 +1,36 @@
 name: CI
 
-on: [ push, pull_request ]
+on: [push, pull_request]
 
 jobs:
   tests:
-    runs-on: ${{ matrix.operating-system }}
+    name: PHP ${{ matrix.php-versions }} with Symfony ${{ matrix.symfony-version }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        operating-system: [ ubuntu-latest ]
-        php-versions: [ '8.1', '8.2', '8.3' ]
-
+        php-versions: ['8.2', '8.3']
+        symfony-version: ['6.4.*', '7.0.*']
+        include:
+          - php-versions: '8.3'
+            symfony-version: '7.0.*'
+            stability: 'stable'
+          - php-versions: '8.3'
+            symfony-version: '6.4.*'
+            stability: 'stable'
+          - php-versions: '8.2'
+            symfony-version: '6.4.*'
+            stability: 'stable'
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
-      # Docs: https://github.com/shivammathur/setup-php
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-versions }}
-          tools: phpunit-bridge
-          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite
+          tools: composer:v2
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, dom, filter, pdo
           coverage: xdebug
 
       - name: Get composer cache directory
@@ -32,22 +41,30 @@ jobs:
         uses: actions/cache@v3
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          # Use composer.json for key, if composer.lock is not committed.
-          # key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.json') }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
+          key: ${{ runner.os }}-php-${{ matrix.php-versions }}-symfony-${{ matrix.symfony-version }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-${{ matrix.php-versions }}-symfony-${{ matrix.symfony-version }}-
+            ${{ runner.os }}-php-${{ matrix.php-versions }}-
 
-      - name: Install Composer dependencies
-        run: composer install --no-progress --prefer-dist --optimize-autoloader
-      - name: Install Other dependencies
+      - name: Install dependencies
         run: |
-          curl -L https://github.com/php-coveralls/php-coveralls/releases/download/v2.7.0/php-coveralls.phar -o /usr/local/bin/php-coveralls
-          chmod +x /usr/local/bin/php-coveralls
+          composer require --dev "phpunit/phpunit:^10.0" --no-update
+          composer require --no-update "symfony/framework-bundle:${{ matrix.symfony-version }}" "symfony/security-bundle:${{ matrix.symfony-version }}" "symfony/twig-bundle:${{ matrix.symfony-version }}" "symfony/form:${{ matrix.symfony-version }}" "symfony/validator:${{ matrix.symfony-version }}" "symfony/test-pack:*"
+          if [ "${{ matrix.symfony-version}}" = "7.0.*" ]; then composer require --dev symfony/phpunit-bridge:^7.0 --no-update; fi
+          if [ "${{ matrix.symfony-version}}" != "7.0.*" ]; then composer require --dev symfony/phpunit-bridge:^6.4 --no-update; fi
+          composer update --prefer-dist --no-progress --prefer-stable ${{ matrix.stability == 'stable' ? '--prefer-stable' : '--prefer-stable --prefer-lowest' }} --with-all-dependencies
+
+      - name: Install Code Coverage Dependencies
+        run: |
           mkdir -p build/logs
-      - name: Run tests
-        run: XDEBUG_MODE=coverage vendor/bin/phpunit
-      - name: Upload coverage results to Coveralls
+          composer require --dev php-coveralls/php-coveralls:^2.6 --no-update
+          composer update php-coveralls/php-coveralls --with-all-dependencies
+
+      - name: Run test suite
+        run: vendor/bin/phpunit --coverage-clover=build/logs/clover.xml
+
+      - name: Upload coverage to Coveralls
         env:
           COVERALLS_REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          php-coveralls --coverage_clover=build/logs/clover.xml -v
+          vendor/bin/php-coveralls -v
